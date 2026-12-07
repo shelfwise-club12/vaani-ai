@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vaani AI - वाणी AI</title>
+<style>
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: #f1f5f9; color: #0f172a; padding-bottom: 85px; transition: 0.3s; }
+  body.rush { background: #16a34a; color: #ffffff; }
+  header { background: #1e3a8a; color: #ffffff; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; }
+  body.rush header { background: #14532d; }
+  h1, h2, h3, h4 { margin-top: 0; }
+  select { padding: 8px 10px; border-radius: 10px; border: none; font-weight: bold; font-size: 14px; }
+
+  #s1 {
+    position: fixed; inset: 0; background: linear-gradient(135deg, #1e3a8a, #0f172a);
+    color: #ffffff; z-index: 999; display: flex; flex-direction: column;
+    justify-content: center; align-items: center; text-align: center; padding: 24px;
+  }
+  .mic-circle {
+    width: 165px; height: 165px; border-radius: 50%; background: #f97316;
+    border: 6px solid #fdba74; color: #ffffff; font-size: 62px; cursor: pointer;
+    margin: 22px 0; box-shadow: 0 10px 30px rgba(249,115,22,0.5); transition: 0.2s;
+  }
+  .listening { transform: scale(1.08); background: #dc2626 !important; }
+
+  .wrap { max-width: 520px; margin: 0 auto; padding: 16px; }
+  .v { display: none; }
+  .v.on { display: block; }
+  .card { background: #ffffff; color: #0f172a; border-radius: 16px; padding: 16px; margin-bottom: 14px; box-shadow: 0 3px 10px rgba(0,0,0,0.08); }
+  .fcard {
+    width: 100%; border: none; border-radius: 15px; padding: 17px; margin-bottom: 11px;
+    font-size: 18px; font-weight: bold; color: #ffffff; text-align: left; cursor: pointer;
+    display: flex; align-items: center; gap: 14px; box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+  }
+  .btn { border: none; border-radius: 12px; padding: 14px; font-size: 16px; font-weight: bold; cursor: pointer; width: 100%; margin-top: 8px; color: #ffffff; }
+  .g { background: #16a34a; }
+  .b { background: #2563eb; }
+  .o { background: #f97316; }
+  .p { background: #7c3aed; }
+  .t { background: #0d9488; }
+  .r { background: #ef4444; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  input { width: 100%; padding: 12px; margin: 8px 0; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 16px; }
+  .row { padding: 10px 0; border-bottom: 1px solid #e2e8f0; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+
+  nav {
+    position: fixed; bottom: 0; left: 0; right: 0; background: #ffffff;
+    display: grid; grid-template-columns: repeat(6, 1fr);
+    border-top: 1px solid #cbd5e1; padding: 6px 2px; z-index: 100;
+  }
+  nav button { background: none; border: none; padding: 5px 2px; font-size: 10px; font-weight: bold; color: #475569; cursor: pointer; }
+  nav button.on { color: #1e3a8a; background: #eff6ff; border-radius: 8px; }
+</style>
+</head>
+<body>
+
+<div id="s1">
+  <h1 style="font-size:28px;">🎙️ Vaani AI (वाणी AI)</h1>
+  <p style="font-size:17px; max-width:320px;">
+    अपनी भाषा चुनने के लिए माइक दबाएं और बोलें<br>
+    <b>Tap Mic &amp; Speak Your Language</b>
+  </p>
+  <button class="mic-circle" id="obBtn" onclick="onboardMic()">🎤</button>
+  <p id="om" style="color:#fde047; font-weight:bold;">बोलने के लिए माइक दबाएं...</p>
+  <button onclick="enterApp('hi-IN', true)" style="background:none; border:1px solid #ffffff; color:#ffffff; padding:10px 18px; border-radius:10px; margin-top:12px; cursor:pointer;">
+    Skip / सीधे ऐप खोलें →
+  </button>
+</div>
+
+<header>
+  <b style="font-size:20px;">🎙️ Vaani AI</b>
+  <select id="lng" onchange="setLng(this.value, true)">
+    <option value="hi-IN">हिन्दी (Hindi)</option>
+    <option value="en-IN">English (India)</option>
+    <option value="bn-IN">বাংলা (Bengali)</option>
+    <option value="ta-IN">தமிழ் (Tamil)</option>
+  </select>
+</header>
+
+<div class="wrap">
+  <div id="v-menu" class="v on">
+    <div id="openWarnCard" class="card" style="display:none; border-left:6px solid #dc2626;">
+      <strong style="color:#dc2626;">⚠️ एक्सपायरी चेतावनी (Expiry Alert):</strong>
+      <p id="openWarnTxt" style="margin:6px 0 0;"></p>
+    </div>
+
+    <h3 id="mh" style="text-align:center;">अपनी दुकान के 5 मुख्य फीचर्स चुनें</h3>
+
+    <button class="fcard g" onclick="go('bill')">
+      <span style="font-size:28px;">🧾</span>
+      <span id="f1">1. बिलिंग व रश आवर (Billing)</span>
+    </button>
+
+    <button class="fcard b" onclick="go('inv')">
+      <span style="font-size:28px;">📦</span>
+      <span id="f2">2. स्टॉक और कीमत (Inventory Stock)</span>
+    </button>
+
+    <button class="fcard p" onclick="go('prof')">
+      <span style="font-size:28px;">💰</span>
+      <span id="f3">3. मुनाफा व महीने का हिसाब (Profit)</span>
+    </button>
+
+    <button class="fcard o" onclick="go('exp')">
+      <span style="font-size:28px;">📅</span>
+      <span id="f4">4. एक्सपायरी डेट (Expiry Date)</span>
+    </button>
+
+    <button class="fcard t" onclick="go('shop')">
+      <span style="font-size:28px;">🛒</span>
+      <span id="f5">5. खरीदारी लिस्ट (Shopping List)</span>
+    </button>
+  </div>
+
+  <div id="v-bill" class="v">
+    <div class="card">
+      <h3>🧾 1. बिलिंग व रश आवर (Voice Billing)</h3>
+      <button class="btn g" onclick="document.body.classList.toggle('rush'); say(document.body.classList.contains('rush') ? 'रश आवर ग्रीन मोड चालू है' : 'सामान्य मोड')">
+        ⚡ Rush Hour Green Screen
+      </button>
+      <input id="wa" placeholder="ग्राहक का WhatsApp नंबर (जैसे 9876543210)" />
+      <button class="btn o" id="bMicBtn" onclick="micBill()">🎤 बोलें (जैसे: 2 किलो चीनी 90 रुपये)</button>
+      <p id="bStat" style="text-align:center; font-weight:bold; color:#ea580c;"></p>
+      <div id="blist"></div>
+      <h3>कुल राशि (Total): ₹<span id="bsum">0</span></h3>
+      <div class="grid2">
+        <button class="btn r" onclick="delBill()">❌ आइटम हटाएं</button>
+        <button class="btn b" onclick="nextCust()">➡️ अगला ग्राहक</button>
+      </div>
+      <button class="btn g" onclick="waBill()">📲 WhatsApp पर बिल व अलर्ट भेजें</button>
+    </div>
+  </div>
+
+  <div id="v-inv" class="v">
+    <div class="card">
+      <h3>📦 2. स्टॉक और कीमत (Inventory Stock)</h3>
+      <p style="font-size:14px; color:#475569;">बोलें क्या बचा है और कीमत क्या है (जैसे: <i>"दूध 2 बचा है कीमत 30"</i>)</p>
+      <button class="btn o" onclick="micInv()">🎤 बोलकर स्टॉक जोड़ें</button>
+      <div id="ilist" style="margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <div id="v-prof" class="v">
+    <div class="card">
+      <h3>💰 3. मुनाफा व महीने का हिसाब (Profit)</h3>
+      <button class="btn o" onclick="sayProf()">🔊 बोलकर पूरा हिसाब सुनें</button>
+      <p style="font-size:18px;"><b>कुल बिक्री (Total Sold):</b> ₹<span id="ps">0</span></p>
+      <p style="font-size:18px;"><b>बचे स्टॉक की कीमत (Left Value):</b> ₹<span id="pl">0</span></p>
+      <p style="font-size:20px; color:#16a34a;"><b>शुद्ध मुनाफा (Profit):</b> ₹<span id="pg">0</span></p>
+      <h4>🛑 जो सामान नहीं बिक रहा (Not Selling Items):</h4>
+      <div id="ulist"></div>
+    </div>
+  </div>
+
+  <div id="v-exp" class="v">
+    <div class="card">
+      <h3>📅 4. एक्सपायरी डेट (Expiry Date)</h3>
+      <p style="font-size:14px; color:#475569;">दवाई या खाने के पैकेट की फोटो लें और तारीख सेव करें:</p>
+      <input type="file" accept="image/*" capture="environment" onchange="say('फोटो मिल गई है, अब नीचे नाम और तारीख सेव करें')" />
+      <input id="en" placeholder="दवाई या सामान का नाम (जैसे Paracetamol)" />
+      <input type="date" id="ed" />
+      <button class="btn b" onclick="addExp()">💾 एक्सपायरी सेव करें</button>
+    </div>
+    <div class="card">
+      <h3>🚨 एक्सपायरी चेतावनी लिस्ट</h3>
+      <div id="elist"></div>
+      <button class="btn g" onclick="waExp()">📲 WhatsApp पर अलर्ट भेजें</button>
+    </div>
+  </div>
+
+  <div id="v-shop" class="v">
+    <div class="card">
+      <h3>🛒 5. खरीदारी लिस्ट (Shopping List)</h3>
+      <p style="font-size:14px; color:#475569;">कम स्टॉक वाला सामान यहाँ अपने आप जुड़ता है:</p>
+      <button class="btn o" onclick="micShop()">🎤 बोलकर लिस्ट में जोड़ें</button>
+      <div id="slist" style="margin-top:10px;"></div>
+      <button class="btn g" onclick="waShop()">📲 थोक व्यापारी को लिस्ट भेजें (WhatsApp)</button>
+    </div>
+  </div>
+</div>
+
+<nav>
+  <button id="n-menu" class="on" onclick="go('menu')">🏠<br>मेनू</button>
+  <button id="n-bill" onclick="go('bill')">🧾<br>बिलिंग</button>
+  <button id="n-inv" onclick="go('inv')">📦<br>स्टॉक</button>
+  <button id="n-prof" onclick="go('prof')">💰<br>मुनाफा</button>
+  <button id="n-exp" onclick="go('exp')">📅<br>एक्सपायरी</button>
+  <button id="n-shop" onclick="go('shop')">🛒<br>लिस्ट</button>
+</nav>
+
+<script>
+  var data = JSON.parse(localStorage.getItem("vaaniStore")) || {
+    lang: "hi-IN",
+    onboarded: false,
+    bill: [],
+    sold: 0,
+    swords: [],
+    inv: [
+      { n: "चीनी (Sugar)", q: 10, p: 45 },
+      { n: "दूध (Milk)", q: 2, p: 30 },
+      { n: "साबुन (Soap)", q: 15, p: 25 }
+    ],
+    shop: [],
+    exp: []
+  };
+
+  function save() {
+    localStorage.setItem("vaaniStore", JSON.stringify(data));
+  }
+
+  function say(t) {
+    if (!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(t);
+    u.lang = data.lang;
+    window.speechSynthesis.speak(u);
+  }
+
+  function mic(lc, cb, btnEl, statEl) {
+    var S = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!S) {
+      alert("Please open this link in Google Chrome, Microsoft Edge, or Safari.");
+      return;
+    }
+    var r = new S();
+    r.lang = lc;
+    if (btnEl) btnEl.classList.add("listening");
+    if (statEl) statEl.innerText = "🎙️ सुन रहा हूँ... बोलिए (Listening...)";
+
+    r.onresult = function(e) {
+      cb(e.results[0][0].transcript);
+    };
+    r.onerror = function(e) {
+      alert("Mic Error: " + e.error + " — Click Allow when browser asks for microphone.");
+    };
+    r.onend = function() {
+      if (btnEl) btnEl.classList.remove("listening");
+      if (statEl) statEl.innerText = "";
+    };
+    r.start();
+  }
+
+  function onboardMic() {
+    mic("hi-IN", function(t) {
+      var low = t.toLowerCase();
+      var chosen = "hi-IN";
+      if (low.indexOf("english") > -1 || low.indexOf("hello") > -1) chosen = "en-IN";
+      else if (low.indexOf("bangla") > -1 || low.indexOf("bengali") > -1) chosen = "bn-IN";
+      else if (low.indexOf("tamil") > -1) chosen = "ta-IN";
+      enterApp(chosen, true);
+    }, document.getElementById("obBtn"), document.getElementById("om"));
+  }
+
+  function enterApp(l, sp) {
+    data.onboarded = true;
+    document.getElementById("s1").style.display = "none";
+    setLng(l, sp);
+    checkExpiryOpen();
+  }
+
+  function setLng(l, sp) {
+    data.lang = l;
+    document.getElementById("lng").value = l;
+    var isEn = (l === "en-IN");
+    document.getElementById("mh").innerText = isEn ? "Choose Your 5 Store Features" : "अपनी दुकान के 5 मुख्य फीचर्स चुनें";
+    document.getElementById("f1").innerText = isEn ? "1. Billing & Rush Hour Mode" : "1. बिलिंग व रश आवर (Billing)";
+    document.getElementById("f2").innerText = isEn ? "2. Inventory Stock & Prices" : "2. स्टॉक और कीमत (Inventory Stock)";
+    document.getElementById("f3").innerText = isEn ? "3. Profit & Monthly Report" : "3. मुनाफा व महीने का हिसाब (Profit)";
+    document.getElementById("f4").innerText = isEn ? "4. Expiry Date Scanner" : "4. एक्सपायरी डेट (Expiry Date)";
+    document.getElementById("f5").innerText = isEn ? "5. Shopping List" : "5. खरीदारी लिस्ट (Shopping List)";
+    save();
+    if (sp) {
+      say(isEn
+        ? "Welcome to Vaani AI. Choose Billing, Inventory Stock, Profit, Expiry Date, or Shopping List."
+        : "वाणी एआई में आपका स्वागत है। यहाँ पांच फीचर्स हैं: बिलिंग, स्टॉक, मुनाफा, एक्सपायरी डेट और खरीदारी लिस्ट।");
+    }
+  }
+
+  function go(x) {
+    document.querySelectorAll(".v").forEach(function(e) { e.classList.remove("on"); });
+    document.querySelectorAll("nav button").forEach(function(e) { e.classList.remove("on"); });
+    document.getElementById("v-" + x).classList.add("on");
+    document.getElementById("n-" + x).classList.add("on");
+    if (x !== "bill") document.body.classList.remove("rush");
+    if (x === "bill") drawBill();
+    if (x === "inv") drawInv();
+    if (x === "prof") drawProf();
+    if (x === "exp") drawExp();
+    if (x === "shop") drawShop();
+  }
+
+  function micBill() {
+    mic(data.lang, function(t) {
+      var m = t.match(/\d+/g);
+      var a = m ? +m[m.length - 1] : 0;
+      data.bill.push({ t: t, a: a });
+      data.swords.push(t.toLowerCase());
+      save();
+      drawBill();
+      say("लिख लिया " + t);
+    }, document.getElementById("bMicBtn"), document.getElementById("bStat"));
+  }
+
+  function drawBill() {
+    var s = 0;
+    document.getElementById("blist").innerHTML = data.bill.map(function(x, i) {
+      s += x.a;
+      return "<div class='row'><span>" + (i + 1) + ". " + x.t + "</span><span>₹" + x.a + "</span></div>";
+    }).join("");
+    document.getElementById("bsum").innerText = s;
+  }
+
+  function delBill() {
+    data.bill.pop();
+    save();
+    drawBill();
+    say("आइटम हटा दिया गया");
+  }
+
+  function nextCust() {
+    data.sold += (+document.getElementById("bsum").innerText || 0);
+    data.bill = [];
+    document.getElementById("wa").value = "";
+    save();
+    drawBill();
+    say("अगला ग्राहक तैयार है");
+  }
+
+  function waBill() {
+    if (!data.bill.length) { alert("पहले बोलकर सामान जोड़ें!"); return; }
+    var p = document.getElementById("wa").value.replace(/\D/g, "");
+    var m = "🧾 *Vaani AI - दुकान का बिल*\n\n" +
+      data.bill.map(function(x, i) { return (i + 1) + ". " + x.t + " — ₹" + x.a; }).join("\n") +
+      "\n\n*कुल राशि (Total): ₹" + document.getElementById("bsum").innerText + "*\nकृपया जल्द भुगतान करें।";
+    window.open((p ? "https://wa.me/91" + p : "https://wa.me/") + "?text=" + encodeURIComponent(m), "_blank");
+  }
+
+  function micInv() {
+    mic(data.lang, function(t) {
+      var m = t.match(/\d+/g);
+      data.inv.push({ n: t, q: m ? +m[0] : 1, p: (m && m[1]) ? +m[1] : 50 });
+      save();
+      drawInv();
+      say("स्टॉक में जोड़ दिया " + t);
+    }, null, null);
+  }
+
+  function drawInv() {
+    document.getElementById("ilist").innerHTML = data.inv.map(function(x) {
+      return "<div class='row'><span>" + x.n + " (₹" + x.p + ")</span><span>बचा: " + x.q + "</span></div>";
+    }).join("");
+  }
+
+  function drawProf() {
+    var tot = data.sold + (+document.getElementById("bsum").innerText || 0);
+    var lft = 0;
+    data.inv.forEach(function(x) { lft += x.q * x.p; });
+    document.getElementById("ps").innerText = tot;
+    document.getElementById("pl").innerText = lft;
+    document.getElementById("pg").innerText = Math.round(tot * 0.2);
+
+    document.getElementById("ulist").innerHTML = data.inv.filter(function(x) {
+      var key = x.n.split(" ")[0].toLowerCase();
+      return !data.swords.some(function(w) { return w.indexOf(key) > -1; });
+    }).map(function(x) {
+      return "<div class='row'><span>🛑 " + x.n + "</span><span>0 बिक्री</span></div>";
+    }).join("");
+  }
+
+  function sayProf() {
+    drawProf();
+    say("कुल बिक्री " + document.getElementById("ps").innerText + " रुपये, मुनाफा " + document.getElementById("pg").innerText + " रुपये, और बचा स्टॉक " + document.getElementById("pl").innerText + " रुपये का है।");
+  }
+
+  function addExp() {
+    var n = document.getElementById("en").value.trim();
+    var d = document.getElementById("ed").value;
+    if (!n || !d) { alert("नाम और तारीख डालें!"); return; }
+    data.exp.push({ n: n, d: d });
+    document.getElementById("en").value = "";
+    save();
+    drawExp();
+    say(n + " की एक्सपायरी तारीख सेव हो गई");
+  }
+
+  function drawExp() {
+    document.getElementById("elist").innerHTML = data.exp.map(function(x) {
+      var dy = Math.ceil((new Date(x.d) - new Date()) / 86400000);
+      var tag = dy < 0 ? "❌ एक्सपायर! फेंक दें" : (dy <= 15 ? "⚠️ " + dy + " दिन में एक्सपायर" : "✅ सुरक्षित");
+      return "<div class='row'><span>" + x.n + " (" + x.d + ")</span><span>" + tag + "</span></div>";
+    }).join("");
+  }
+
+  function checkExpiryOpen() {
+    var bad = data.exp.filter(function(x) {
+      return Math.ceil((new Date(x.d) - new Date()) / 86400000) <= 15;
+    });
+    if (bad.length > 0) {
+      var names = bad.map(function(b) { return b.n; }).join(", ");
+      document.getElementById("openWarnCard").style.display = "block";
+      document.getElementById("openWarnTxt").innerText = "ये सामान एक्सपायर हो चुके हैं या होने वाले हैं: " + names;
+      say("चेतावनी! आपके स्टॉक में " + names + " एक्सपायर हो चुका है या होने वाला है। कृपया इसे बाहर निकाल दें।");
+    }
+  }
+
+  function waExp() {
+    var m = "🚨 *Vaani AI - एक्सपायरी अलर्ट*\n\n" + data.exp.map(function(x) { return "• " + x.n + " (" + x.d + ")"; }).join("\n");
+    window.open("https://wa.me/?text=" + encodeURIComponent(m), "_blank");
+  }
+
+  function micShop() {
+    mic(data.lang, function(t) {
+      data.shop.push(t);
+      save();
+      drawShop();
+      say("लिस्ट में जुड़ गया " + t);
+    }, null, null);
+  }
+
+  function drawShop() {
+    var low = data.inv.filter(function(x) { return x.q <= 3; }).map(function(x) {
+      return "<div class='row'><span>🛒 " + x.n + "</span><span style='color:#dc2626;'>कम: " + x.q + "</span></div>";
+    });
+    var extra = data.shop.map(function(x) {
+      return "<div class='row'><span>🛒 " + x + "</span></div>";
+    });
+    document.getElementById("slist").innerHTML = low.concat(extra).join("");
+  }
+
+  function waShop() {
+    var m = "🛒 *Vaani AI - खरीदारी लिस्ट*\n\n" + document.getElementById("slist").innerText;
+    window.open("https://wa.me/?text=" + encodeURIComponent(m), "_blank");
+  }
+
+  setLng(data.lang, false);
+  drawBill();
+  if (data.onboarded) {
+    document.getElementById("s1").style.display = "none";
+    setTimeout(checkExpiryOpen, 700);
+  }
+</script>
+</body>
+</html>
