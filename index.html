@@ -503,4 +503,288 @@ msg += "- " + appData.extraShopping[j] + "\n";
 }
 window.open("wa.me" + encodeURIComponent(msg), "_blank");
 }
+  <nav>
+  <button id="n-menu" class="active" onclick="openView('menu')">🏠<br>मेनू</button>
+  <button id="n-bill" onclick="openView('bill')">🧾<br>बिलिंग</button>
+  <button id="n-inv" onclick="openView('inv')">📦<br>स्टॉक</button>
+  <button id="n-prof" onclick="openView('prof')">💰<br>मुनाफा</button>
+  <button id="n-exp" onclick="openView('exp')">📅<br>एक्सपायरी</button>
+  <button id="n-shop" onclick="openView('shop')">🛒<br>लिस्ट</button>
+</nav>
+
+<script>
+  var langCode = "hi-IN";
+  var billItems = [];
+  var totalSales = 0;
+  var soldHistory = [];
+  var stockList = [
+    { name: "चीनी (Sugar)", qty: 10, price: 45 },
+    { name: "दूध (Milk)", qty: 2, price: 30 },
+    { name: "साबुन (Soap)", qty: 15, price: 25 }
+  ];
+  var expiryList = [];
+  var manualShopList = [];
+
+  function voiceSay(text) {
+    if (!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = langCode;
+    window.speechSynthesis.speak(u);
+  }
+
+  function switchLang(val, speakTour) {
+    langCode = val;
+    document.getElementById("langPicker").value = val;
+    if (val === "en-IN") {
+      document.getElementById("menuHeading").innerText = "Choose Your 5 Shop Features";
+      document.getElementById("f1").innerText = "1. Billing & Rush Hour Green";
+      document.getElementById("f2").innerText = "2. Inventory Stock & Price";
+      document.getElementById("f3").innerText = "3. Profit & Monthly Report";
+      document.getElementById("f4").innerText = "4. Expiry Date Scanner";
+      document.getElementById("f5").innerText = "5. Shopping List";
+      if (speakTour) voiceSay("Welcome to Vaani AI. Here are your 5 features: Billing, Inventory Stock, Profit, Expiry Date, and Shopping List.");
+    } else {
+      document.getElementById("menuHeading").innerText = "अपनी दुकान के 5 फीचर्स चुनें";
+      document.getElementById("f1").innerText = "1. बिलिंग व रश आवर (Billing)";
+      document.getElementById("f2").innerText = "2. स्टॉक और कीमत (Inventory)";
+      document.getElementById("f3").innerText = "3. मुनाफा व महीने का हिसाब (Profit)";
+      document.getElementById("f4").innerText = "4. एक्सपायरी डेट (Expiry Date)";
+      document.getElementById("f5").innerText = "5. खरीदारी लिस्ट (Shopping List)";
+      if (speakTour) voiceSay("वाणी एआई में आपका स्वागत है। आपके सामने 5 फीचर्स हैं: बिलिंग, स्टॉक, मुनाफा, एक्सपायरी डेट, और खरीदारी लिस्ट।");
+    }
+  }
+
+  function detectLanguageVoice() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { alert("Please use Google Chrome, Microsoft Edge, or Safari."); return; }
+    var rec = new SR();
+    rec.lang = "hi-IN";
+    document.getElementById("onboardMsg").innerText = "सुन रहा हूँ... बोलिए (Listening...)";
+    rec.onresult = function(e) {
+      var said = e.results.item(0).item(0).transcript.toLowerCase();
+      var chosen = said.indexOf("english") !== -1 ? "en-IN" : "hi-IN";
+      openAppHome(chosen, true);
+    };
+    rec.start();
+  }
+
+  function openAppHome(chosenLang, speakTour) {
+    document.getElementById("screen1-mic").style.display = "none";
+    switchLang(chosenLang, speakTour);
+    checkOpenExpiries();
+  }
+
+  function openView(name) {
+    var views = document.querySelectorAll(".view");
+    for (var i = 0; i < views.length; i++) views[i].classList.remove("active");
+    var btns = document.querySelectorAll("nav button");
+    for (var j = 0; j < btns.length; j++) btns[j].classList.remove("active");
+    document.getElementById("v-" + name).classList.add("active");
+    document.getElementById("n-" + name).classList.add("active");
+    if (name !== "bill") document.body.classList.remove("rush");
+    if (name === "inv") renderStock();
+    if (name === "prof") renderProfit();
+    if (name === "exp") renderExpiry();
+    if (name === "shop") renderShopping();
+  }
+
+  function toggleRush() {
+    document.body.classList.toggle("rush");
+    var isRush = document.body.classList.contains("rush");
+    voiceSay(isRush ? "रश आवर ग्रीन मोड चालू है। सीधे सामान बोलें।" : "सामान्य मोड चालू है।");
+  }
+
+  function speakBillItem() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { alert("Use Chrome, Edge, or Safari."); return; }
+    var rec = new SR();
+    rec.lang = langCode;
+    document.getElementById("billStatus").innerText = "🎙️ सुन रहा हूँ... बोलिए";
+    rec.onresult = function(e) {
+      var txt = e.results.item(0).item(0).transcript;
+      var nums = txt.match(/\d+/g);
+      var amt = nums ? parseInt(nums[nums.length - 1], 10) : 0;
+      billItems.push({ text: txt, amount: amt });
+      soldHistory.push(txt.toLowerCase());
+      renderBill();
+      voiceSay("लिख लिया " + txt);
+    };
+    rec.onend = function() { document.getElementById("billStatus").innerText = ""; };
+    rec.start();
+  }
+
+  function renderBill() {
+    var box = document.getElementById("billItems");
+    box.innerHTML = "";
+    var total = 0;
+    for (var i = 0; i < billItems.length; i++) {
+      total += billItems[i].amount;
+      var row = document.createElement("div");
+      row.className = "line";
+      row.innerText = (i + 1) + ". " + billItems[i].text + " — ₹" + billItems[i].amount;
+      box.appendChild(row);
+    }
+    document.getElementById("billSum").innerText = total;
+  }
+
+  function removeLastBill() {
+    billItems.pop();
+    renderBill();
+    voiceSay("आखिरी आइटम हटा दिया गया");
+  }
+
+  function finishCustomer() {
+    totalSales += parseInt(document.getElementById("billSum").innerText, 10) || 0;
+    billItems = [];
+    renderBill();
+    voiceSay("अगला ग्राहक तैयार है");
+  }
+
+  function whatsappBill() {
+    if (!billItems.length) { alert("पहले बोलकर सामान जोड़ें!"); return; }
+    var ph = document.getElementById("custWa").value.replace(/\D/g, "");
+    var msg = "Vaani AI Bill:\n";
+    for (var i = 0; i < billItems.length; i++) msg += (i + 1) + ". " + billItems[i].text + " - ₹" + billItems[i].amount + "\n";
+    msg += "Total Amount to Pay: ₹" + document.getElementById("billSum").innerText;
+    var url = ph ? "https://wa.me" + ph + "?text=" + encodeURIComponent(msg) : "https://wa.me" + encodeURIComponent(msg);
+    window.open(url, "_blank");
+  }
+
+  function speakStockItem() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { alert("Use Chrome, Edge, or Safari."); return; }
+    var rec = new SR();
+    rec.lang = langCode;
+    rec.onresult = function(e) {
+      var txt = e.results.item(0).item(0).transcript;
+      var nums = txt.match(/\d+/g);
+      stockList.push({ name: txt, qty: nums ? parseInt(nums[0], 10) : 1, price: (nums && nums.length > 1) ? parseInt(nums[1], 10) : 50 });
+      renderStock();
+      voiceSay("स्टॉक में लिख लिया " + txt);
+    };
+    rec.start();
+  }
+
+  function renderStock() {
+    var box = document.getElementById("stockItems");
+    box.innerHTML = "";
+    for (var i = 0; i < stockList.length; i++) {
+      var it = stockList[i];
+      var row = document.createElement("div");
+      row.className = "line";
+      row.innerText = it.name + " | बचा है: " + it.qty + " | कीमत: ₹" + it.price;
+      box.appendChild(row);
+    }
+  }
+
+  function renderProfit() {
+    var cur = parseInt(document.getElementById("billSum").innerText, 10) || 0;
+    var sold = totalSales + cur;
+    var leftVal = 0;
+    for (var i = 0; i < stockList.length; i++) leftVal += stockList[i].qty * stockList[i].price;
+    document.getElementById("pSold").innerText = sold;
+    document.getElementById("pLeft").innerText = leftVal;
+    document.getElementById("pGain").innerText = Math.round(sold * 0.2);
+
+    var uBox = document.getElementById("unsoldItems");
+    uBox.innerHTML = "";
+    for (var j = 0; j < stockList.length; j++) {
+      var key = stockList[j].name.split(" ")[0].toLowerCase();
+      var found = false;
+      for (var k = 0; k < soldHistory.length; k++) {
+        if (soldHistory[k].indexOf(key) !== -1) found = true;
+      }
+      if (!found) {
+        var row = document.createElement("div");
+        row.className = "line";
+        row.innerText = "🛑 " + stockList[j].name + " (0 बिक्री)";
+        uBox.appendChild(row);
+      }
+    }
+  }
+
+  function readProfitAloud() {
+    renderProfit();
+    voiceSay("कुल बिक्री " + document.getElementById("pSold").innerText + " रुपये हुई है, मुनाफा " + document.getElementById("pGain").innerText + " रुपये है, और दुकान में " + document.getElementById("pLeft").innerText + " रुपये का सामान बचा है।");
+  }
+
+  function saveExpiry() {
+    var n = document.getElementById("expItemName").value;
+    var dt = document.getElementById("expItemDate").value;
+    if (!n || !dt) { alert("नाम और तारीख दोनों भरें!"); return; }
+    expiryList.push({ name: n, date: dt });
+    renderExpiry();
+    voiceSay(n + " की एक्सपायरी तारीख सेव हो गई");
+  }
+
+  function renderExpiry() {
+    var box = document.getElementById("expItems");
+    box.innerHTML = "";
+    for (var i = 0; i < expiryList.length; i++) {
+      var diff = Math.ceil((new Date(expiryList[i].date) - new Date()) / 86400000);
+      var tag = diff < 0 ? "❌ एक्सपायर! बाहर फेंक दें" : (diff <= 15 ? "⚠️ जल्द एक्सपायर (" + diff + " दिन)" : "✅ सुरक्षित");
+      var row = document.createElement("div");
+      row.className = "line";
+      row.innerText = expiryList[i].name + " (" + expiryList[i].date + ") — " + tag;
+      box.appendChild(row);
+    }
+  }
+
+  function checkOpenExpiries() {
+    var risky = [];
+    for (var i = 0; i < expiryList.length; i++) {
+      var diff = Math.ceil((new Date(expiryList[i].date) - new Date()) / 86400000);
+      if (diff <= 15) risky.push(expiryList[i].name);
+    }
+    if (risky.length) {
+      document.getElementById("openExpiryAlert").style.display = "block";
+      document.getElementById("openExpiryText").innerText = "ये सामान एक्सपायर हो रहे हैं: " + risky.join(", ");
+      voiceSay("चेतावनी! आपके स्टॉक में " + risky.join(", ") + " एक्सपायर होने वाला है या हो चुका है।");
+    }
+  }
+
+  function whatsappExpiry() {
+    var msg = "Vaani AI Expiry Alert:\n";
+Use code with caution.
+for (var i = 0; i < expiryList.length; i++) msg += "- " + expiryList[i].name + " (" + expiryList[i].date + ")\n";
+window.open("wa.me" + encodeURIComponent(msg), "_blank");
+}
+function speakShoppingItem() {
+var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SR) { alert("Use Chrome, Edge, or Safari."); return; }
+var rec = new SR();
+rec.lang = langCode;
+rec.onresult = function(e) {
+var txt = e.results.item(0).item(0).transcript;
+manualShopList.push(txt);
+renderShopping();
+voiceSay("खरीदारी लिस्ट में जोड़ दिया " + txt);
+};
+rec.start();
+}
+function renderShopping() {
+var box = document.getElementById("shopListItems");
+box.innerHTML = "";
+for (var i = 0; i < stockList.length; i++) {
+if (stockList[i].qty <= 3) {
+var r = document.createElement("div");
+r.className = "line";
+r.innerText = "🛒 " + stockList[i].name + " (सिर्फ " + stockList[i].qty + " बचा)";
+box.appendChild(r);
+}
+}
+for (var j = 0; j < manualShopList.length; j++) {
+var m = document.createElement("div");
+m.className = "line";
+m.innerText = "🛒 " + manualShopList[j];
+box.appendChild(m);
+}
+}
+function whatsappShopping() {
+var msg = "Vaani AI Shopping List:\n" + document.getElementById("shopListItems").innerText;
+window.open("wa.me" + encodeURIComponent(msg), "_blank");
+}
+
+
 
